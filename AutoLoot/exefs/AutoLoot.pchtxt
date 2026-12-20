@@ -1,0 +1,10 @@
+// XC2 Switch 2 Edition 3.0.1 - AutoLoot
+@nsobid-8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000
+@flag offset_shift 0x100
+
+@enabled
+// Settled ordinary drops only. Pass 1000.0f as the range bonus to
+// both player checks. Keep type 0x9F (HP potions) on its own path.
+// Original at main+0x2DFA0C = 080140F9 086969BC
+002DFA0C 488FA8520801271E
+@stop
