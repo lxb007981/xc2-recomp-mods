@@ -1,39 +1,38 @@
-# AutoLoot for XC2 Recomp
+# XC2 Recomp Mods
 
-[简体中文](README.zh-CN.md) · [Patch details](PORTING.md)
+[简体中文](README.zh-CN.md) · [Patch details and tests](PORTING.md) · [Release notes](RELEASE.md)
 
-Stay where you are after defeating an enemy or opening a chest. Once ordinary drops settle, the game can pick them up from a distance. **HP potions keep their normal pickup range.**
+Two independent mods for **XC2 Recomp 0.4.1 on Windows** and **Xenoblade Chronicles 2, Switch 2 Edition 3.0.1**. Pick one or install both.
 
-AutoLoot sets the extra pickup range to 1,000 game units for both horizontal distance and height. You still open chests and activate collection points yourself. Drops in unloaded areas and special scripted rewards may use different rules. The patch leaves drop rates and inventory handling alone.
+| [Player ZIPs on GitHub Releases](https://github.com/lxb007981/xc2-recomp-mods/releases) | Effect |
+| --- | --- |
+| CollectibleRadar | Find unopened chests, gathering points and salvage points on the minimap and area map. |
+| AutoLoot | Pick up ordinary drops from a distance once they settle. HP potions keep their usual range. |
+| Both mods | Install both folders at once. Each has its own launcher toggle. |
 
-## Install
+## Install or update
 
-Tested build combination: **XC2 Recomp 0.4.1 for Windows** and **Xenoblade Chronicles 2, Switch 2 Edition 3.0.1**. The patch targets a specific `main` Build ID. A launcher update may work with the same game build. Other versions are unverified.
-
-1. Close the game. Download **AutoLoot-v1.0.0-xc2-3.0.1.zip** from Releases.
-2. Extract it into the `mods` folder next to `xc2-launcher.exe`. If using a source checkout, copy only the [AutoLoot](AutoLoot/) folder into `mods`.
-3. Check the path below, enable **AutoLoot** in the launcher and run **Set up**. Wait for the build to finish before pressing **Play**.
+1. Exit the game. Extract one player ZIP into the `mods` folder next to `xc2-launcher.exe`. From a source checkout, copy [CollectibleRadar](CollectibleRadar/) or [AutoLoot](AutoLoot/) directly into `mods`. Replace older copies of the same mod.
+2. Check the paths below for the mods you selected. Enable them in the launcher and run **Set up**. Wait for it to finish before pressing **Play**.
+3. To remove either mod, disable it or move its folder out of `mods`, then run **Set up** again. This rebuilds the executable.
 
 ```text
+mods/CollectibleRadar/exefs/CollectibleRadar.pchtxt
 mods/AutoLoot/exefs/AutoLoot.pchtxt
 ```
 
-To uninstall, disable AutoLoot or move its folder out of `mods`, then run **Set up** again. The patch is compiled into the game executable.
+## What to expect
 
-## Verification
+**CollectibleRadar** marks unopened chests in gold. A chest with an active field skill prompt uses its skill icon. Opened chests disappear when the map refreshes. Gathering points dim to about 34% while depleted and brighten again after respawning. Salvage points retain their usual color.
 
-The patch passed a local rebuild and simulated distance checks. In-game enemy drops, chest drops and potion behavior still need playtesting. If the mod has no effect, check for a nested folder, an unmatched Build ID or another mod changing the same [eight bytes](PORTING.md).
+On the area map, enable the gathering, field skill and salvage filters to see all three categories. Ordinary chests share the gathering filter. Markers follow the game's loaded objects, floor checks and icon limits. Reopen the map to refresh. The world overview is unchanged. The minimap keeps gathering and salvage visible even with their filters off and uses a gold gathering icon for chests when skill icons are disabled.
 
-When reporting an issue, include both version numbers, the drop type and what happened. Keep game files and saves out of the report.
+**AutoLoot** adds 1,000 game units to horizontal and vertical pickup range for ordinary drops. You still open chests, gather and salvage manually. Unloaded areas and scripted rewards may have different rules. Drop rates, inventory handling and respawn timers are unchanged.
 
-## Build a release
+## Verification and packaging
 
-The [IPSwitch patch](AutoLoot/exefs/AutoLoot.pchtxt) is the source. Packaging uses Python 3.9+ with no third-party dependencies or game files. From the repository root, run
+Both patches passed a joint local rebuild. Simulations cover map markers, gathering state, chest visibility and pickup range. In-game area map refresh, fast travel and pickup behavior still need playtesting. For issues, include both version numbers, the location, filters and steps to reproduce. Keep game files and saves private.
 
-```sh
-python package.py
-```
+Run `python package.py` with Python 3.9+ to reproduce the four ZIPs and checksums in `dist/`. Packaging requires only the standard library. The source ZIP omits generated archives. See [PORTING.md](PORTING.md) for optional assembly and simulation steps.
 
-The script writes a player ZIP, source ZIP and `SHA256SUMS.txt` to `dist/`. For GitHub Releases, use tag `v1.0.0`, the [release notes](RELEASE.md) and the files in `dist/`. GitHub also provides its own source snapshots.
-
-Unofficial community mod. No game or launcher is included.
+Unofficial community mods. No game or launcher is included.

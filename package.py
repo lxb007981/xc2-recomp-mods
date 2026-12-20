@@ -1,4 +1,4 @@
-"""Build reproducible AutoLoot archives using only the Python standard library."""
+"""Build reproducible player and source archives using the Python standard library."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -6,13 +6,19 @@ from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 BUILD_ID = "8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000"
-PATCH = "AutoLoot/exefs/AutoLoot.pchtxt"
-PLAYER = (PATCH, "AutoLoot/README.txt")
-SOURCE = PLAYER + (
+# The original AutoLoot release is unchanged. Review each patch before updating a digest.
+MODS = {
+    "AutoLoot": ("1.0.0", "69095ad4dbad07fc9ce586adc4427cdc11f40887d1fc9e8f673b9a855da35013"),
+    "CollectibleRadar": ("1.0.0", "5c8f4f39bc2c019894825812467a480108ba5bba54835a9c2826c83fb7cf79ae"),
+}
+PLAYER = {mod: (f"{mod}/exefs/{mod}.pchtxt", f"{mod}/README.txt") for mod in MODS}
+BUNDLE = tuple(name for paths in PLAYER.values() for name in paths)
+SOURCE = BUNDLE + (
     ".gitattributes", ".gitignore", "README.md", "README.zh-CN.md",
-    "PORTING.md", "RELEASE.md", "package.py",
+    "PORTING.md", "RELEASE.md", "package.py", "tools/build_radar.py", "tools/radar.asm",
+    "tests/checks.inc", "tests/run_radar.py",
 )
 
 
@@ -24,15 +30,27 @@ def read_inputs():
         if path.resolve() != path:
             raise ValueError(f"Unexpected link in input path: {name}")
         data = path.read_bytes()
-        if name != PATCH:
+        if not name.endswith(".pchtxt"):
             data = data.replace(b"\r\n", b"\n")
         files[name] = data
 
-    lines = [s.strip() for s in files[PATCH].decode("utf-8").splitlines()
-             if s.strip() and not s.lstrip().startswith("//")]
-    if lines != [f"@nsobid-{BUILD_ID}", "@flag offset_shift 0x100", "@enabled",
-                 "002DFA0C 488FA8520801271E", "@stop"]:
-        raise ValueError("Unexpected patch for XC2 3.0.1. Review the port before packaging.")
+    used = set()
+    for mod, (_, digest) in MODS.items():
+        data = files[PLAYER[mod][0]]
+        lines = [s.strip() for s in data.decode("utf8").splitlines()
+                 if s.strip() and not s.lstrip().startswith("//")]
+        header = [f"@nsobid-{BUILD_ID}", "@flag offset_shift 0x100", "@enabled"]
+        if lines[:3] != header or lines[-1] != "@stop" or len(lines) < 5:
+            raise ValueError(f"Unexpected patch format or Build ID in {mod}")
+        for line in lines[3:-1]:
+            address, code = line.split()
+            start, size = int(address, 16), len(bytes.fromhex(code))
+            span = range(start, start + size)
+            if start % 4 or size % 4 or not size or used.intersection(span):
+                raise ValueError(f"Misaligned or overlapping patch in {mod} at {address}")
+            used.update(span)
+        if sha256(data).hexdigest() != digest:
+            raise ValueError(f"Review changes to {mod} before packaging")
     return files
 
 
@@ -51,9 +69,12 @@ def archive(filename, files, names, prefix=""):
 def main():
     files = read_inputs()
     DIST.mkdir(exist_ok=True)
-    checksums = archive(f"AutoLoot-v{VERSION}-xc2-3.0.1.zip", files, PLAYER)
-    checksums += archive(f"xc2-autoloot-v{VERSION}-source.zip", files, SOURCE,
-                         prefix=f"xc2-autoloot-{VERSION}/")
+    checksums = ""
+    for mod, (version, _) in MODS.items():
+        checksums += archive(f"{mod}-v{version}-xc2-3.0.1.zip", files, PLAYER[mod])
+    checksums += archive(f"xc2-recomp-mods-v{VERSION}-xc2-3.0.1.zip", files, BUNDLE)
+    checksums += archive(f"xc2-recomp-mods-v{VERSION}-source.zip", files, SOURCE,
+                         prefix=f"xc2-recomp-mods-{VERSION}/")
     (DIST / "SHA256SUMS.txt").write_bytes(checksums.encode("ascii"))
     print(checksums, end="")
 

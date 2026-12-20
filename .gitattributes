@@ -1,2 +1,2 @@
 * text=auto eol=lf
-*.pchtxt -text
+*.pchtxt -text whitespace=cr-at-eol

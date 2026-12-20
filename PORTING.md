@@ -5,30 +5,69 @@
 | Game | XC2 Switch 2 Edition 3.0.1 |
 | Module | `main` (AArch64) |
 | Build ID | `8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000` |
-| Modified range | `main+0x2DFA0C` through `main+0x2DFA13` inclusive |
+| AutoLoot | One record at `main+0x2DFA0C` through `main+0x2DFA13` inclusive |
+| CollectibleRadar | 23 records listed in [radar.asm](tools/radar.asm) |
+
+## CollectibleRadar
+
+The [assembly source](tools/radar.asm) is grouped by mapped module offset. Each header gives the hexadecimal address, decimal byte count and intent. A branch operand such as `@53b458` is an absolute module offset. The assembler wrapper converts it to a PC-relative displacement before assembling the blocks together. Recheck the two page-relative ADRP targets at their in-game addresses when porting. The [player patch](CollectibleRadar/exefs/CollectibleRadar.pchtxt) records the original bytes for each block.
+
+| Block starts | Purpose / 用途 |
+| --- | --- |
+| `2C6D4C`, `2C6D74` | Include type 9 without a field skill only in the shared map list. / 仅在地图共用对象列表中放行无场景技能的宝箱。 |
+| `3DE310`, `3DEAD4`, `3DEC58`, `3DEC78` | Read depletion for gathering markers and retain both tint bits. / 读取采集点状态并保留两位颜色索引。 |
+| `3DF1E0`, `3DF288`, `3DF294`, `3DF2A0`, `3DF2D0`, `3DF364` | Check opened state before routing minimap skill icons. / 先检查开箱状态，再选择小地图图标。 |
+| `4E0DDC`, `4E0FD0` | Always show HUD groups 7 and 9. / 小地图常显采集点与打捞点。 |
+| `53A924`, `53A9DC`, `53A9E8`, `53A9F8`, `53ABE0`, `53B450` | Area map routing, colors and skill fallback. / 区域大地图分组、颜色和场景技能回退。 |
+| `53BDEC`, `53BF88`, `53C014` | Shared palette. / 两张地图共用的颜色表。 |
+
+Check chest state via `+0x66A510` before resolving skills. State 1 hides the chest, while states 0 and 2 remain eligible. Type 28 reads the native depletion flag via `+0x68AFD0`. Tints 0 and 1 use the original palette, 2 is gray (11/32 per channel) and 3 is gold (1, 0.625, 0.125). Keep the area map's filters, floor tests and coordinates intact.
+
+移植时需重新确认地图列表的归属、对象类型、状态函数和跳转目标，以及各段可用的指令空间和寄存器。宝箱状态 1 表示已开，0 和 2 仍可显示。采集点读取游戏自身的耗尽标志，不写入刷新计时。大地图的分组 2、4、8 分别对应采集点、打捞点和场景技能。
+
+### Developer checks / 开发验证
+
+From the repository root, set `$game` to the XC2 Recomp 0.4.1 installation directory. These examples assume the repo is inside it. A normal release build only needs `python package.py`.
+
+```powershell
+$game = (Resolve-Path ..).Path
+$python = Join-Path $game 'app/tools/python/python.exe'
+& $python -B tools/build_radar.py $game
+& $python -B tests/run_radar.py $game "$game/work/pre-radar/lift"
+```
+
+The first command assembles the source using the bundled Zig compiler and compares it with the repository patch. Add `--write` to update only the checkout's patch after edits. Review the diff and update the pinned digest in `package.py` before releasing. Reinstall and run **Set up** before testing changed code.
+
+For the second command, save a copy of `build/lift/main` **before** enabling radar, then rebuild with radar enabled. Pass the saved directory as the final argument. The harness reads both local lifts, mocks UI and state calls and runs isolated C++ checks. No game files are needed in Git. Verify icon placement, map filters, refresh and fast travel in-game separately.
+
+第一条命令只比对补丁。加上 `--write` 可更新仓库中的补丁，发布前需复核改动并更新 `package.py` 中的哈希。第二条命令要求当前安装已启用收集标记并完成构建。最后一个参数指向启用前另存的 `build/lift/main`，按本机实际位置调整。模拟测试从两份本地构建中提取对应函数，替代界面和状态调用，不需要在仓库中保存游戏代码。
+
+## AutoLoot
+
+The [IPSwitch patch](AutoLoot/exefs/AutoLoot.pchtxt) is the source for this mod.
 
 | Offset | Original bytes | Replacement bytes | Replacement instruction |
 | --- | --- | --- | --- |
 | `0x2DFA0C` | `08 01 40 F9` | `48 8F A8 52` | `mov w8, #0x447a0000` |
 | `0x2DFA10` | `08 69 69 BC` | `08 01 27 1E` | `fmov s8, w8` |
 
-## Why this location
+### Why this location
 
 In the drop update routine at `+0x2DF020`, the ordinary-drop path at `+0x2DF9FC` runs after the item settles. The patch loads the bits for `1000.0f` into `s8`. Both calls to the range check at `+0x2DFF40` receive this bonus through `s0`. The game still calls `+0x2E0190` to collect eligible drops. Type `0x9F` (HP potions) takes a separate path. Editing the shared range check itself could affect potions.
 
 XC2 Recomp 0.4.1 adds the patch's `offset_shift 0x100` during parsing and subtracts the NSO header size when applying records. The listed offsets are relative to the mapped module. Do not seek to them in a compressed file.
 
-## When the game changes
+### When the game changes
 
 Check the new Build ID, original bytes and surrounding control flow. Trace the ordinary-drop and potion branches separately. Verify that both calls still receive the same range argument and that registers remain valid across intervening calls. Changing only the Build ID can patch unrelated code. Avoid overlapping mods.
 
-## 中文说明
+### 中文说明
 
 补丁只在普通掉落物落稳后的分支里将额外距离设为 `1000.0f`。两次距离检查都通过 `s0` 接收同一个值，游戏继续执行原有的拾取结算。治疗瓶（类型 `0x9F`）有独立分支，修改共享距离函数可能会误伤这个分支。
 
 表中是模块内存相对偏移，右侧字节为小端序。解析器的 `offset_shift 0x100` 抵消了 NSO 头长度。移植时应重新确认模块 ID、原始字节、分支、寄存器和调用关系，不能只换 Build ID。请避免与其他修改相同地址的补丁叠加。
 
-## Test plan / 测试清单
+### Test plan / 测试清单
 
 | Check / 检查 | Expected / 预期 |
 | --- | --- |

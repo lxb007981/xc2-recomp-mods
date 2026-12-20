@@ -1,0 +1,98 @@
+// CollectibleRadar - XC2 3.0.1 / Recomp 0.4.1
+@nsobid-8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000
+@flag offset_shift 0x100
+
+@enabled
+
+// Check the owner of the object list before applying the FSID gate.
+// Original E0031F2A
+002C6D4C 10000014
+
+// Only type 9 in the shared minimap and area map list skips FSID. Preserve the vector and allocator.
+// Original 1FFD00A91F0100F917A10091EA1340F9E91F40F90A0100F9EA1740F90A0500F9FF7F02A9EA1B40F90A2501A9FF1B00F9E94340B9092100B9772602F924000014
+002C6D74 1F7D00A91F0101A9152100B917A10091772602F92E000014095D0090290D42F9290140F90A969E5229010A8BBF260071200153FAE803881AE0031F2AE8FFFF17
+
+// Skip padding on the map loop. For gathering points read the native depleted flag and select tint 0 or 2.
+// Original 1F2003D51F2003D51F2003D51F2003D5
+003DE310 040000142FB30A9416781F53F2010014
+
+// Only untinted group 7 is a gathering point. Reuse the common x10/x11 setup after the icon lookup.
+// Original EA3B40F9EBF301B26B5595F288170051894200F029411F91285968B8A8C315B85E000014
+003DEAD4 9F1F0071C00A407AE0031BAAA0C1FF5488170051894200F029411F91285968B85B000014
+
+// Group 5 enters the relocated native icon lookup directly.
+// Original A1FFFF17
+003DEC58 A3FFFF17
+
+// Keep the two low tint bits in each minimap marker.
+// Original CD020012
+003DEC78 CD060012
+
+// Type 3 or 9. Check opened state before resolving any skills.
+// Original C0040054
+003DF1E0 400C0054
+
+// No field skill. Continue with normal type checks.
+// Original 40020034
+003DF288 A0020034
+
+// Unavailable skill. Only a chest gets a fallback marker.
+// Original 20120036
+003DF294 80070036
+
+// Completed skill. Same fallback.
+// Original C0110037
+003DF2A0 20070037
+
+// Use skill icons if enabled. Otherwise fall back to gathering with the menuMapImage check.
+// Original 600080526B2D0594FF26007141000054C00F0037
+003DF2D0 00068052ABA3FF9700FDFF35FF260071200A0054
+
+// Original inputs at 364 are groups 0 or 1 only. 368 reads chest state, 384 handles skill fallback.
+// Original A80240B91F350071280B0054290080522821C81A097084521F01096A410600541F051B728100005451000014
+003DF364 5B000014FF26007161F8FF54E00316AA672C0A941F040071E00A0054D4FFFF17FF260071E004005453000014
+
+// For hidden filters check whether this is gathering or salvage.
+// Original 20FFFF34
+004E0DDC A00F0034
+
+// Only HUD groups 7 and 9 stay on regardless of the map filter.
+// Original 1F2003D51F2003D51F2003D51F2003D5
+004E0FD0 9F1E0071841A497A40F0FF5479FFFF17
+
+// Area map: check type 9 before skill lookup. Types 3 and 4 still use the original lookup.
+// Original E0040054
+0053A924 A0590054
+
+// Unavailable field skill: keep unopened chests only.
+// Original 20F70736
+0053A9DC C0540036
+
+// Completed field skill: check for an unopened chest.
+// Original C0F60737
+0053A9E8 60540037
+
+// No field skill: send ordinary chests through the gathering layer and floor checks.
+// Original 41F6FF54
+0053A9F8 E1530054
+
+// Area map: w0 is the object type. Reuse the minimap palette and the native pane lifetime.
+// Original F3031F2AB46300F094423391F54340F988C2BF388843003688018052A0C302D1A14303D16852A89B003940BD081940F9A80313F8A08313BC
+0053ABE0 1F700071004500541F2400716800805200019F1A030000141F2003D51F2003D5D8040094F54340F9A0C302D1A14303D1A007262DA28313BC
+
+// Share RGB initialization. Test chest state before skills, recover original type from sp+54 on fallback. Only type 28 reads depletion.
+// Original B46300D094423391F54340F988C2BF38C8BC0737E00314AAC2CB1A9460BCFF3408F0A7D2E91B09B2E00314AA88C2D5F2E8E8E7F2892203A908F0A752882200F9BCCB1A94D9FDFF17
+0053B450 E003132AEBFDFF177F26007121ABFF54E0031CAA2BBC04941F040071A0A2FF5454FDFF17E85740B91F250071E0ADFF5410FDFF17E0031CAAD23E059400781F53DCFDFF171F2003D5
+
+// Type 9 gets tint 3. Preserve original type 3 and 4 branch and common epilogue.
+// Original E0031F2AF30B40F9FD7BC2A8
+0053BDEC 1F240071E0139F5A0C000014
+
+// Both maps: tint 3 is gold, 2 is dim (11/32), 0 and 1 use the original palette.
+// Original 890180521F040071F44F41A90920A99B0C1100912A1100912B2100910981899A082100918A818A9A08818B9A200140BD020140BD410140BD
+0053BF88 1F0C00712201005400D02A1E1F080071E0030054890180520920A99B2005402D220940BD0400001400102E1E01902C1E0210281EF44F41A9
+
+// End padding in the HUD palette function. Apply the same multiplier to green and blue.
+// Original 000000000000000000000000
+0053C014 0140201E0240201EE8FFFF17
+@stop

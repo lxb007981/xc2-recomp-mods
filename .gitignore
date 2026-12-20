@@ -1,3 +1,8 @@
-/dist/
 __pycache__/
 *.pyc
+/build/
+*.exe
+*.pdb
+*.o
+*.obj
+/dist/
