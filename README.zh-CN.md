@@ -2,7 +2,7 @@
 
 [English](README.md) · [补丁、移植与测试](PORTING.md) · [发布说明](RELEASE.md)
 
-适用于 Windows 版 **XC2 Recomp 0.4.1** 和 **《异度神剑 2》Switch 2 版 3.0.1**。两个模组可以独立安装，也可以同时使用。
+适用于 Windows 版 **[XC2 Recomp](https://github.com/weile10000/xc2-ns2-recomp) 0.4.1** 和 **《异度神剑 2》Switch 2 版 3.0.1**。两个模组可以独立安装，也可以同时使用。
 
 | [安装包（GitHub Releases）](https://github.com/lxb007981/xc2-recomp-mods/releases) | 功能 |
 | --- | --- |

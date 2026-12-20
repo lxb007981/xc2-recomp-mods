@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Patch details and tests](PORTING.md) · [Release notes](RELEASE.md)
 
-Two independent mods for **XC2 Recomp 0.4.1 on Windows** and **Xenoblade Chronicles 2, Switch 2 Edition 3.0.1**. Pick one or install both.
+Two independent mods for **[XC2 Recomp](https://github.com/weile10000/xc2-ns2-recomp) 0.4.1 on Windows** and **Xenoblade Chronicles 2, Switch 2 Edition 3.0.1**. Pick one or install both.
 
 | [Player ZIPs on GitHub Releases](https://github.com/lxb007981/xc2-recomp-mods/releases) | Effect |
 | --- | --- |
