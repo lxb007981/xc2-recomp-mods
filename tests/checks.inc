@@ -1,9 +1,17 @@
 #include <initializer_list>
 unsigned kind, state, skill, filter, layer, mode;
 unsigned exhausted[2], reads, writes;
-unsigned areaGroup, areaIcons, areaColors, active = 1;
-float areaRGB[3], pointXYZ[] = {20, 5, 30};
-void guest_trap(const char *, uint64_t) { abort(); }
+unsigned areaGroup, areaIcons, areaBinds, playerIcons, active = 1;
+float pointXYZ[] = {20, 5, 30}, playerXYZ[] = {20, 5, 30};
+// Reuse one pane. The native transform must survive every frame change.
+alignas(16) float pane[48] = {};
+unsigned frames = 18, frame;
+uint64_t handle[] = {0, (uint64_t)pane};
+float *rgb = pane + 0x60 / 4, *sizeXY = pane + 0x30 / 4;
+void guest_trap(const char *why, uint64_t pc) {
+  fprintf(stderr, "guest trap %s at %llx\n", why, (unsigned long long)pc);
+  exit(1);
+}
 #define CHECK(expr)                                                            \
   do {                                                                         \
     if (!(expr)) {                                                             \
@@ -13,6 +21,21 @@ void guest_trap(const char *, uint64_t) { abort(); }
       exit(1);                                                                 \
     }                                                                          \
   } while (0)
+void checkStyle(unsigned tint, unsigned shape) {
+  const float styles[][3] = {
+      {1, 1, 1}, {.78f, 1, 0}, {.34375f, .34375f, .34375f},
+      {1, .625f, .125f}, {1, .125f, .125f}, {1, .125f, 1}};
+  CHECK(tint < 6);
+  if (tint >= 3 && frames >= 18) {
+    CHECK(frame == (shape == 10 ? 15 : 12) + tint - 3);
+    tint = 0;
+  } else {
+    CHECK(frame == shape);
+  }
+  for (int i = 0; i < 3; ++i)
+    CHECK(rgb[i] == styles[tint][i]);
+  CHECK(sizeXY[0] == .5f && sizeXY[1] == .5f);
+}
 void call_indirect(Ctx *c, uint64_t t) {
   CHECK(t == 99);
   c->x[0] = kind;
@@ -20,21 +43,39 @@ void call_indirect(Ctx *c, uint64_t t) {
 void mock(Ctx *c, unsigned f) {
   auto x = c->x;
   switch (f) {
+  case 0x78a690:
+    CHECK(rd64(x[0] + 8) == (uint64_t)pane);
+    x[0] = frames;
+    return;
+  case 0x78a5d0:
+    CHECK(rd64(x[0] + 8) == (uint64_t)pane);
+    CHECK(x[1] < frames || x[1] == 77);
+    frame = x[1];
+    return;
   case 0x2c61c0:
     x[0] = active;
     return;
   case 0x2c64f0:
     x[0] = (uint64_t)pointXYZ;
     return;
+  case 0x307c80:
+    x[0] = (uint64_t)playerXYZ;
+    return;
   case 0x53be30:
-    areaIcons++;
-    areaGroup = x[2];
+    if (x[2] == 9)
+      playerIcons++;
+    else {
+      areaIcons++;
+      areaGroup = x[2];
+      frame = rd32((uint64_t)icons + 0x7d0 + 4 * areaGroup);
+    }
     CHECK(rd16(x[3]) == 120 && rd16(x[3] + 2) == 240);
     x[0] = 492;
     return;
-  case 0x789b20:
-    areaColors++;
-    memcpy(areaRGB, (void *)x[1], 12);
+  case 0x7891c0:
+    CHECK(x[1] == 492);
+    areaBinds++;
+    wr64(x[0] + 8, (uint64_t)pane);
     return;
   case 0x3074c0:
     x[0] = 123;
@@ -101,6 +142,8 @@ void mock(Ctx *c, unsigned f) {
   }
 }
 int main() {
+  setbuf(stdout, nullptr);
+  sizeXY[0] = sizeXY[1] = .5f;
   Ctx ctx = {};
   Ctx *c = &ctx;
   auto x = c->x;
@@ -174,16 +217,16 @@ int main() {
               old_710053bdc0(c);
               CHECK(tint == (kind == 9 ? 3 : (x[0] & 1)));
               x[0] = tint;
-              f_710053bf60(c);
-              float red = c->v[0].f[0], green = c->v[1].f[0],
-                    blue = c->v[2].f[0];
-              if (kind == 9)
-                CHECK(red == 1 && green == 0.625f && blue == 0.125f);
-              else {
+              x[1] = (uint64_t)handle;
+              x[2] = 7;
+              frame = 4;
+              f_710053bf64(c);
+              checkStyle(tint, 4);
+              if (kind != 9) {
                 x[0] = tint;
                 old_710053bf60(c);
-                CHECK(red == c->v[0].f[0] && green == c->v[1].f[0] &&
-                      blue == c->v[2].f[0]);
+                for (int i = 0; i < 3; ++i)
+                  CHECK(rgb[i] == c->v[i].f[0]);
               }
               n++;
             }
@@ -209,20 +252,30 @@ int main() {
     wr64(x[31] + 80, (uint64_t)manager);
     wr64(x[31] + 112, 0x1234567800000000ULL);
     wr32(x[29] - 164, 77);
+    memcpy((void *)(x[31] + 0xb0), pointXYZ, sizeof pointXYZ);
+    memcpy((void *)(x[29] - 0x50), playerXYZ, sizeof playerXYZ);
+    const float originXYZ[] = {-12, 73, -7};
+    memcpy((void *)(x[29] - 0x80), originXYZ, sizeof originXYZ);
     marker(c);
+    CHECK(c->v[9].f[0] == 32 && c->v[8].f[0] == pointXYZ[1] - 73 &&
+          c->v[10].f[0] == 37);
     CHECK(x[13] == expected && x[11] == 0xaaaaaaaaaaaaaaabULL);
     CHECK(x[10] ==
           (0x1234567800000000ULL | (group < 5 ? 77 : shapes[group - 5])));
     CHECK(reads == before + (type == 28) && writes == lastWrites);
-    x[0] = x[13];
-    f_710053bf60(c);
-    auto r = c->v[0].f[0], g = c->v[1].f[0], b = c->v[2].f[0];
-    if (expected == 2)
-      CHECK(r == 0.34375f && g == r && b == r);
-    if (expected == 3)
-      CHECK(r == 1 && g == 0.625f && b == 0.125f);
-    if (expected == 0)
-      CHECK(r == 1 && g == 1 && b == 1);
+    x[8] = (uint64_t)entry;
+    storeMarker(c);
+    CHECK(rd32((uint64_t)entry + 40) == expected);
+    x[22] = (uint64_t)entry;
+    x[20] = group;
+    x[19] = (uint64_t)manager;
+    wr64(x[19] + 0x830, 1);
+    uint32_t paneID = 492;
+    x[25] = (uint64_t)&paneID;
+    x[27] = 0;
+    frame = 99;
+    drawMarker(c);
+    checkStyle(expected, group < 5 ? 77 : shapes[group - 5]);
     CHECK(x[31] == (uint64_t)stack + 2048);
   };
   render(28, 7, 42, 0);
@@ -277,9 +330,9 @@ int main() {
   wr16((uint64_t)view + 0x2f80, 2);
   int16_t origin[] = {10, 20}, offset[] = {100, 200};
   float scale[] = {1, 2};
-  auto area = [&](int expected) {
+  auto area = [&](int expected, bool showPlayer = false, unsigned chestTint = 3) {
     areaGroup = 99;
-    areaIcons = areaColors = 0;
+    areaIcons = areaBinds = playerIcons = 0;
     auto prevWrites = writes, prevReads = reads;
     wr64((uint64_t)list + 0x40, (uint64_t)skills);
     wr64((uint64_t)list + 0x48, (uint64_t)skills + 96);
@@ -290,7 +343,7 @@ int main() {
     x[4] = (uint64_t)offset;
     x[5] = (uint64_t)scale;
     x[6] = (uint64_t)origin;
-    x[7] = 0;
+    x[7] = showPlayer;
     for (int i = 19; i < 30; i++)
       x[i] = i + 100;
     f_710053a7a0(c);
@@ -298,15 +351,17 @@ int main() {
       CHECK(x[i] == i + 100);
     CHECK(x[31] == (uint64_t)stack + 2048 && writes == prevWrites);
     CHECK(reads == prevReads + (expected == 2 && kind == 28));
-    CHECK(areaColors == areaIcons && areaIcons == (expected >= 0));
+    CHECK(playerIcons == showPlayer);
+    CHECK(areaBinds == areaIcons && areaIcons == (expected >= 0));
     if (expected < 0)
       return;
     CHECK(areaGroup == expected);
     if (kind == 9)
-      CHECK(areaRGB[0] == 1 && areaRGB[1] == 0.625f && areaRGB[2] == 0.125f);
+      checkStyle(chestTint, shapes[expected]);
+    else if (kind == 3 || kind == 4)
+      checkStyle(mode, shapes[expected]);
     else
-      for (float v : areaRGB)
-        CHECK(v == (kind == 28 && exhausted[0] ? 0.34375f : 1.0f));
+      checkStyle(kind == 28 && exhausted[0] ? 2 : 0, shapes[expected]);
   };
   wr32((uint64_t)object + 56, 42);
   mode = 0;
@@ -333,4 +388,44 @@ int main() {
     }
   puts("280 area map cases passed including positions, colors, floor, skill, "
        "visibility and chest state");
+  active = 1;
+  layer = 0;
+  for (mode = 0; mode < 2; ++mode) {
+    kind = 3;
+    skill = 0;
+    area(mode ? 5 : -1);
+    skill = 3;
+    area(8);
+    kind = 4;
+    area(8);
+  }
+  mode = 0;
+  for (float y : {-65.f, 0.f, 121.f})
+    for (float delta : {50.f, 4.01f, 4.f, 0.f, -4.f, -4.01f, -75.f}) {
+      playerXYZ[1] = y;
+      pointXYZ[1] = y + delta;
+      unsigned tint = delta > 4 ? 4 : delta < -4 ? 5 : 3;
+      for (skill = 0; skill < 4; ++skill) {
+        render(9, skill == 3 ? 13 : 7, 42, tint);
+        for (state = 0; state < 3; ++state) {
+          int group = state == 1 ? -1 : skill == 3 ? 8 : 2;
+          area(group, true, tint);
+          area(group, false);
+        }
+      }
+      render(31, 9, 42, 0);
+      area(4, true);
+      render(28, 7, 42, 2);
+      area(2, true);
+    }
+  frames = 12;
+  state = 0;
+  skill = 3;
+  render(9, 13, 42, 5);
+  area(8, true, 5);
+  pointXYZ[1] = playerXYZ[1] + 10;
+  render(9, 7, 42, 4);
+  area(8, true, 4);
+  area(8, false, 3);
+  puts("Chest frames, fixed scale, height boundaries, player visibility and fallback passed");
 }

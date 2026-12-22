@@ -1,4 +1,38 @@
-# XC2 Recomp Mods v1.1.0
+# XC2 Recomp Mods v1.3.1
+
+**CollectibleRadar v1.2.1** fixes vertical strips mixing chests and other map icons. The icon sheets now retain their original height. To upgrade from v1.2.0, close the game, replace the script, run the command below from the game folder, then restart. The ExeFS patch is unchanged.
+
+**CollectibleRadar v1.2.1** 修复宝箱、采集点等图标出现竖条、彼此错位的问题。新版图标表保持原有高度。从 v1.2.0 升级时，退出游戏，覆盖脚本，在游戏目录运行以下命令后重启即可。无需重新运行 Set up。
+
+```powershell
+.\app\tools\python\python.exe -B mods\CollectibleRadar\build_icons.py
+```
+
+## XC2 Recomp Mods v1.3.0
+
+**CollectibleRadar v1.2.0** uses fixed-size gold chests. White ▲ above the lid means higher, cyan ▼ below the base means lower, and a blue diamond indicates a field skill. The threshold remains ±4 game units. AutoLoot is unchanged.
+
+**CollectibleRadar v1.2.0** 改用固定大小的金色宝箱。白色 ▲ 表示上方，青色 ▼ 表示下方，蓝色菱形表示场景技能。高度阈值仍为 ±4 个游戏单位。AutoLoot 保持原样。
+
+After extraction run this from the game folder, then run **Set up**. 解压后在游戏目录运行以下命令生成图标，再运行 **Set up**。
+
+```powershell
+.\app\tools\python\python.exe -B mods\CollectibleRadar\build_icons.py
+```
+
+## XC2 Recomp Mods v1.2.0
+
+Built for XC2 Recomp 0.5.0 on Windows and XC2 Switch 2 Edition 3.0.1.
+
+**CollectibleRadar v1.1.0** shows unopened chest height on the minimap and area map. Larger orange-red icons are more than 4 game units above you. Smaller violet icons are more than 4 below. Gold means within 4 units or no player marker on the area map. Both gathering and field skill icons follow these rules. AutoLoot v1.0.0 is unchanged.
+
+Extract the standalone or combined ZIP into `mods`, replace the old copy and run **Set up**. Height and pane reuse checks passed in simulation. In-game appearance still needs verification.
+
+**CollectibleRadar v1.1.0** 在小地图和区域大地图上为未开宝箱增加了高度提示。高差超过 4 个游戏单位时，上方的宝箱显示为放大的橙红色图标，下方的宝箱显示为缩小的紫色图标。上下相差不超过 4 个单位或区域地图不显示玩家位置时，图标保持金色。场景技能宝箱也有高度提示。AutoLoot v1.0.0 保持原样。
+
+适用于 Windows 版 XC2 Recomp 0.5.0 和《异度神剑 2》Switch 2 版 3.0.1。将单独安装包或合集解压至 `mods` 覆盖旧版，重新运行 **Set up**。高差和图标复用模拟测试已通过，实际画面仍待游戏内确认。
+
+## XC2 Recomp Mods v1.1.0
 
 For XC2 Recomp 0.4.1 on Windows and XC2 Switch 2 Edition 3.0.1.
 
@@ -8,7 +42,7 @@ For XC2 Recomp 0.4.1 on Windows and XC2 Switch 2 Edition 3.0.1.
 
 Joint build and simulations passed. In-game area map refresh, fast travel and pickup behavior still need verification.
 
-## 简体中文
+### 简体中文
 
 适用于 Windows 版 XC2 Recomp 0.4.1 和《异度神剑 2》Switch 2 版 3.0.1。
 

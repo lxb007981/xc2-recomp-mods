@@ -6,19 +6,20 @@ from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-VERSION = "1.1.0"
+VERSION = "1.3.1"
 BUILD_ID = "8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000"
 # The original AutoLoot release is unchanged. Review each patch before updating a digest.
 MODS = {
     "AutoLoot": ("1.0.0", "69095ad4dbad07fc9ce586adc4427cdc11f40887d1fc9e8f673b9a855da35013"),
-    "CollectibleRadar": ("1.0.0", "5c8f4f39bc2c019894825812467a480108ba5bba54835a9c2826c83fb7cf79ae"),
+    "CollectibleRadar": ("1.2.1", "60ee20b809ada28de09e8b8ee7641e39bd8b2e8d49be6bc7f08a2354ea6c44c6"),
 }
 PLAYER = {mod: (f"{mod}/exefs/{mod}.pchtxt", f"{mod}/README.txt") for mod in MODS}
+PLAYER["CollectibleRadar"] += ("CollectibleRadar/build_icons.py",)
 BUNDLE = tuple(name for paths in PLAYER.values() for name in paths)
 SOURCE = BUNDLE + (
     ".gitattributes", ".gitignore", "README.md", "README.zh-CN.md",
     "PORTING.md", "RELEASE.md", "package.py", "tools/build_radar.py", "tools/radar.asm",
-    "tests/checks.inc", "tests/run_radar.py",
+    "tests/checks.inc", "tests/run_radar.py", "tests/check_icons.py",
 )
 
 

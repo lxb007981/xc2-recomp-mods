@@ -39,8 +39,8 @@
 // 003DEC58 4 Group 5 enters the relocated native icon lookup directly.
     b @3deae4
 
-// 003DEC78 4 Keep the two low tint bits in each minimap marker.
-    and w13, w22, #3
+// 003DEC78 4 Resolve chest height before storing the marker. Preserve x8-x11 and s0-s3 for the native projection.
+    bl @53b4ac
 
 // 003DF1E0 4 Type 3 or 9. Check opened state before resolving any skills.
     b.eq @3df368
@@ -83,6 +83,25 @@
     b.eq @4e0de0
     b @4e0dc0
 
+// 004E1034 4 Defer the handle lookup until after the native capacity check at 4E1084.
+    nop
+
+// 004E1048 28 Use the bounds-checked HUD pane once. After the native frame is set, apply the chest override.
+    b @4e1070
+    bl @78a5d0
+    ldr w0, [x22, #0x28]
+    sub x1, x29, #0x20
+    mov w2, w20
+    bl @53bf64
+    b @4e10d0
+
+// 004E1074 4 Preserve the marker pointer through positioning.
+    nop
+
+// 004E10C8 8 Load the original shape and use the existing live pane. No scale or position change.
+    ldr w1, [x22]
+    b @4e104c
+
 // 0053A924 4 Area map: check type 9 before skill lookup. Types 3 and 4 still use the original lookup.
     b.eq @53b458
 
@@ -95,25 +114,35 @@
 // 0053A9F8 4 No field skill: send ordinary chests through the gathering layer and floor checks.
     b.ne @53b474
 
-// 0053ABE0 56 Area map: w0 is the object type. Reuse the minimap palette and the native pane lifetime.
+// 0053ABD8 68 Area map: compare only when the native player marker is eligible (sp+0xc). Other maps keep gold.
+    mov w0, wzr
+    b @53ac10
     cmp w0, #28
     b.eq @53b484
     cmp w0, #9
-    mov w8, #3
-    csel w0, w8, wzr, eq
-    b @53ac00
-    nop
-    nop
+    b.ne @53abd8
+    ldr w8, [sp, #0xc]
+    mov w0, #3
+    tbz w8, #0, @53ac10
+    bl @307c80
+    ldr s4, [x0, #4]
+    ldr s1, [sp, #8]
+    bl @53b4b8
+    mov w0, w13
+    sub x1, x29, #0xb0
     bl @53bf60
     ldr x21, [sp, #0x80]
-    sub x0, x29, #0xb0
-    sub x1, x29, #0xd0
-    stp s0, s1, [x29, #-0xd0]
-    stur s2, [x29, #-0xc8]
+
+// 0053AC48 4 Keep the Y coordinate for each ordinary or field skill point.
+    cbz w8, @53ac78
+
+// 0053AC78 8 Unused local below the player flag. Leave X and Z projection untouched.
+    ldr s0, [x0, #4]
+    str s0, [sp, #8]
 
 // 0053B450 72 Share RGB initialization. Test chest state before skills, recover original type from sp+54 on fallback. Only type 28 reads depletion.
     mov w0, w19
-    b @53ac00
+    b @53ac10
     cmp w19, #9
     b.ne @53a9c0
     mov x0, x28
@@ -128,31 +157,89 @@
     mov x0, x28
     bl @68afd0
     lsl w0, w0, #1
-    b @53ac00
+    b @53ac10
     nop
 
-// 0053BDEC 12 Type 9 gets tint 3. Preserve original type 3 and 4 branch and common epilogue.
+// 0053B498 20 Reuse the identical type 3/4 ShopID check. Only palette index 1 takes the shop path.
+    mov x0, x28
+    bl @53bdc0
+    cmp w0, #1
+    b.eq @53aba0
+    b @53a8c0
+
+// 0053B4AC 12 HUD entry: only the type 9 sentinel (-1) needs player Y. s1 is point Y, not map-relative Y.
+    mov w13, w22
+    tbz w22, #31, @53b4dc
+    ldur s4, [x29, #-0x4c]
+
+// 0053B4B8 40 Both maps: point Y minus player Y. Within +/-4 keep gold (3), above is 4 and below is 5.
+    fsub s4, s1, s4
+    fmov s5, #4.0
+    fcmp s4, s5
+    mov w13, #3
+    cinc w13, w13, gt
+    fneg s5, s5
+    fcmp s4, s5
+    mov w14, #5
+    csel w13, w14, w13, mi
+    ret
+
+// 0053BDEC 12 Return -1 for type 9 until the HUD resolves height. Keep the native type 3 and 4 branch.
     cmp w0, #9
     csetm w0, eq
     b @53be24
 
-// 0053BF88 56 Both maps: tint 3 is gold, 2 is dim (11/32), 0 and 1 use the original palette.
+// 0053BF60 4 Area map entry. HUD enters at +4 with w2 already set to the marker group.
+    ldr w2, [sp, #0x94]
+
+// 0053BF64 64 w0 tint, x1 pane, w2 group. For chests select frames 12-14 (normal) or 15-17 (field skill).
+    stp x1, x30, [sp, #-48]!
     cmp w0, #3
-    b.hs @53bfb0
-    fmov s0, #0.34375
+    b.lo @53bfa4
+    stp w0, w2, [sp, #16]
+    mov x0, x1
+    bl @78a690
+    cmp w0, #18
+    ldp w8, w9, [sp, #16]
+    b.lo @53bff8
+    cmp w9, #8
+    add w1, w8, #9
+    add w10, w8, #12
+    csel w1, w10, w1, hs
+    ldr x0, [sp]
+    bl @78a5d0
+    mov w0, wzr
+
+// 0053BFA4 56 Preserve native constants and dim depleted nodes. Custom sprites supply their own colors.
+    fmov s0, #1.0
+    fmov s1, s0
+    fmov s2, s0
+    cbz w0, @53bfdc
     cmp w0, #2
-    b.eq @53c014
-    mov w9, #12
-    umaddl x9, w0, w9, x8
-    ldp s0, s1, [x9]
-    ldr s2, [x9, #8]
-    b @53bfbc
+    b.eq @53bfd0
+    mov w8, #0xae14
+    movk w8, #0x3f47, lsl #16
+    fmov s0, w8
+    fmov s2, wzr
+    b @53bfdc
+    fmov s0, #0.34375
+    fmov s1, s0
+    fmov s2, s0
+
+// 0053BFDC 28 Reset the color on each pooled pane. Scale stays under native control.
+    ldr x0, [sp]
+    add x1, sp, #16
+    stp s0, s1, [x1]
+    str s2, [x1, #8]
+    bl @789b20
+    ldp x1, x30, [sp], #48
+    ret
+
+// 0053BFF8 28 Without the atlas keep native frames in gold, red or magenta. End before the 53C014 lift boundary.
     fmov s0, #1.0
     fmov s1, #0.625
     fmov s2, #0.125
-    ldp x20, x19, [sp, #0x10]
-
-// 0053C014 12 End padding in the HUD palette function. Apply the same multiplier to green and blue.
-    fmov s1, s0
-    fmov s2, s0
-    b @53bfbc
+    cmp w8, #4
+    fcsel s1, s1, s2, lo
+    fcsel s2, s0, s2, hi
+    b @53bfdc

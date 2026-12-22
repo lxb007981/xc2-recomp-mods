@@ -6,7 +6,7 @@
 | Module | `main` (AArch64) |
 | Build ID | `8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000` |
 | AutoLoot | One record at `main+0x2DFA0C` through `main+0x2DFA13` inclusive |
-| CollectibleRadar | 23 records listed in [radar.asm](tools/radar.asm) |
+| CollectibleRadar | 35 records listed in [radar.asm](tools/radar.asm) |
 
 ## CollectibleRadar
 
@@ -15,30 +15,39 @@ The [assembly source](tools/radar.asm) is grouped by mapped module offset. Each 
 | Block starts | Purpose / 用途 |
 | --- | --- |
 | `2C6D4C`, `2C6D74` | Include type 9 without a field skill only in the shared map list. / 仅在地图共用对象列表中放行无场景技能的宝箱。 |
-| `3DE310`, `3DEAD4`, `3DEC58`, `3DEC78` | Read depletion for gathering markers and retain both tint bits. / 读取采集点状态并保留两位颜色索引。 |
+| `3DE310`, `3DEAD4`, `3DEC58`, `3DEC78` | Read depletion and store the height-aware tint. / 读取采集点状态并保存包含高差信息的颜色索引。 |
 | `3DF1E0`, `3DF288`, `3DF294`, `3DF2A0`, `3DF2D0`, `3DF364` | Check opened state before routing minimap skill icons. / 先检查开箱状态，再选择小地图图标。 |
 | `4E0DDC`, `4E0FD0` | Always show HUD groups 7 and 9. / 小地图常显采集点与打捞点。 |
-| `53A924`, `53A9DC`, `53A9E8`, `53A9F8`, `53ABE0`, `53B450` | Area map routing, colors and skill fallback. / 区域大地图分组、颜色和场景技能回退。 |
-| `53BDEC`, `53BF88`, `53C014` | Shared palette. / 两张地图共用的颜色表。 |
+| `53A924`, `53A9DC`, `53A9E8`, `53A9F8`, `53ABD8`, `53AC48`, `53AC78`, `53B450`, `53B498` | Area map routing, point height and skill fallback. / 区域大地图分组、高度和场景技能回退。 |
+| `53BDEC`, `53B4AC`, `53B4B8` | Mark type 9 and compare world coordinates. / 标记宝箱并比较世界坐标。 |
+| `4E1034`, `4E1048`, `4E1074`, `4E10C8` | Set the original frame on the checked HUD pane before choosing a chest sprite. / 小地图先设置原图标，再选择宝箱图案。 |
+| `53BF60`, `53BF64`, `53BFA4`, `53BFDC`, `53BFF8` | Shared sprite selection, tint and fallback. / 两张地图共用的图标选择、颜色和回退。 |
 
-Check chest state via `+0x66A510` before resolving skills. State 1 hides the chest, while states 0 and 2 remain eligible. Type 28 reads the native depletion flag via `+0x68AFD0`. Tints 0 and 1 use the original palette, 2 is gray (11/32 per channel) and 3 is gold (1, 0.625, 0.125). Keep the area map's filters, floor tests and coordinates intact.
+Check chest state via `+0x66A510` before resolving skills. State 1 hides the chest, while states 0 and 2 remain eligible. Type 28 reads the native depletion flag via `+0x68AFD0`. Tints 0 and 1 preserve the native RGB constants. Tint 2 is gray (11/32 per channel). Both maps retain native scale.
+
+The HUD passes the chest sentinel (-1) in w22, point Y in s1 and player Y at [x29-0x4C]. Preserve x8–x11 and s0–s3 for the original projection. The area map saves point Y at [sp+8] and calls the native player position getter at `+0x307C80` only when [sp+0xC] permits the player marker. Otherwise it omits the triangle. The comparison at `+0x53B4B8` returns 3 within ±4 inclusive, 4 above or 5 below in w13.
+
+The shared routine receives the style in w0, the pane handle in x1 and the group in w2. Groups 7/2 use frames 12–14 and groups 13/8 use 15–17. The frame count check at `+0x78A690` guards the extension. The original frame remains as a color fallback on an unmodified atlas. Keep both entries within the lifted function boundaries and exercise the fallback on both maps.
+
+[build_icons.py](CollectibleRadar/build_icons.py) verifies the two local LAHD files and repacks each 4×3 grid into 6×3 in frame order. Keep the original texture height (192 or 204 pixels) and 8-GOB block height. The earlier 4×5 sheets decoded offline but showed interleaved vertical strips in game. The first 12 frames preserve their compressed BC7 blocks. The six new frames share one body footprint. Generated RomFS files stay local. When porting, check the archive entries, pixel format, UV table and block layout before updating source digests.
 
 移植时需重新确认地图列表的归属、对象类型、状态函数和跳转目标，以及各段可用的指令空间和寄存器。宝箱状态 1 表示已开，0 和 2 仍可显示。采集点读取游戏自身的耗尽标志，不写入刷新计时。大地图的分组 2、4、8 分别对应采集点、打捞点和场景技能。
 
 ### Developer checks / 开发验证
 
-From the repository root, set `$game` to the XC2 Recomp 0.4.1 installation directory. These examples assume the repo is inside it. A normal release build only needs `python package.py`.
+From the repository root, set `$game` to the XC2 Recomp 0.5.0 installation directory. These examples assume the repo is inside it. A normal release build only needs `python package.py`.
 
 ```powershell
 $game = (Resolve-Path ..).Path
 $python = Join-Path $game 'app/tools/python/python.exe'
 & $python -B tools/build_radar.py $game
 & $python -B tests/run_radar.py $game "$game/work/pre-radar/lift"
+& $python -B tests/check_icons.py $game --preview "$game/work/chest-frames.png"
 ```
 
 The first command assembles the source using the bundled Zig compiler and compares it with the repository patch. Add `--write` to update only the checkout's patch after edits. Review the diff and update the pinned digest in `package.py` before releasing. Reinstall and run **Set up** before testing changed code.
 
-For the second command, save a copy of `build/lift/main` **before** enabling radar, then rebuild with radar enabled. Pass the saved directory as the final argument. The harness reads both local lifts, mocks UI and state calls and runs isolated C++ checks. No game files are needed in Git. Verify icon placement, map filters, refresh and fast travel in-game separately.
+For the second command, save a copy of `build/lift/main` **before** enabling radar, then rebuild with radar enabled. Pass the saved directory as the final argument. The harness reads both local lifts, mocks frame selection and runs the native color setter on a simulated pane. The third command verifies both installed overrides and decodes the sprites. Verify icon placement, height transitions, map filters, refresh and fast travel in-game separately.
 
 第一条命令只比对补丁。加上 `--write` 可更新仓库中的补丁，发布前需复核改动并更新 `package.py` 中的哈希。第二条命令要求当前安装已启用收集标记并完成构建。最后一个参数指向启用前另存的 `build/lift/main`，按本机实际位置调整。模拟测试从两份本地构建中提取对应函数，替代界面和状态调用，不需要在仓库中保存游戏代码。
 

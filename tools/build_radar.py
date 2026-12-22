@@ -82,7 +82,7 @@ def generate(game):
     md = capstone.Cs(capstone.CS_ARCH_ARM64, 0)
     # ADRP uses the original module page, not the temporary object's page.
     pages = {0x2C6D8C: "0xe66000", 0x3DEAE8: "0xc31000"}
-    out = ["// CollectibleRadar - XC2 3.0.1 / Recomp 0.4.1", "@nsobid-" + BUILD_ID,
+    out = ["// CollectibleRadar - XC2 3.0.1 / Recomp 0.5.0", "@nsobid-" + BUILD_ID,
            "@flag offset_shift 0x100", "", "@enabled"]
     for start, length, comment in parts:
         code, data = data[:length], data[length:]

@@ -1,4 +1,4 @@
-"""Run the radar checks against two local XC2 Recomp 0.4.1 lifts on Windows."""
+"""Run the radar checks against local XC2 Recomp lifts on Windows."""
 import argparse
 import os
 from pathlib import Path
@@ -36,7 +36,8 @@ def harness(lift, baseline):
         out.append(function(lift, offset))
         out.append(function(baseline, offset).replace("f_7100", "old_7100", 1))
     for offset in [0x66a510, 0x3c8180, 0x68afd0, 0x68b0d0, 0x68bf50, 0x68bf70,
-                   0x53bf80, 0x53bfbc, 0x53c014, 0x53a7a0, 0x2c63e0]:
+                   0x53b4ac, 0x53b4b8, 0x53a7a0, 0x2c63e0,
+                   0x53bf64, 0x789b20]:
         out.append(function(lift, offset))
 
     # Isolate the HUD, object list and hidden-filter blocks from their outer loops.
@@ -45,10 +46,16 @@ def harness(lift, baseline):
                 block(hud, "3de314", "3de320"), block(hud, "3deacc", "3deaf8"),
                 hud[hud.index("L_71003dec5c:"):hud.index("if (cond(c, 3)) goto L_71003de9d0;")],
                 "}"])
+    # Exercise the native marker write and pooled pane read, including the tint field.
+    draw = function(lift, 0x4e0900)
+    out.extend(["void storeMarker(Ctx*c) {", block(hud, "3de9d0", "3de9f8"), "}",
+                "void drawMarker(Ctx*c) { goto L_71004e1070;",
+                block(draw, "4e104c", "4e10d0"),
+                "L_71004e10d0: return; L_71004e10d8: abort(); }"])
     out.extend(["void gate(Ctx*c) {", "goto L_71002c6d8c;",
                 block(function(lift, 0x2c6c60), "2c6d50", "2c6db4"),
                 "L_71002c6db4: abort();", "L_71002c6e40: return;", "}"])
-    out.extend(["int visible(Ctx*c) {", block(function(lift, 0x4e0900), "4e0fd0", "4e0fe0"),
+    out.extend(["int visible(Ctx*c) {", block(draw, "4e0fd0", "4e0fe0"),
                 "L_71004e0de0: return 1;", "L_71004e0dc0: return 0;", "}"])
     code = "\n".join(out)
     calls = set(re.findall(r"f_71([a-f0-9]+)\(c\)", code))
