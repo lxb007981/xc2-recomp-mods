@@ -2,17 +2,18 @@
 
 [English](README.md) · [补丁、移植与测试](PORTING.md) · [发布说明](RELEASE.md)
 
-适用于 Windows 版 **[XC2 Recomp](https://github.com/weile10000/xc2-ns2-recomp) 0.5.0** 和 **《异度神剑 2》Switch 2 版 3.0.1**。两个模组可以独立安装，也可以同时使用。
+适用于 Windows 版 **[XC2 Recomp](https://github.com/weile10000/xc2-ns2-recomp) 0.5.0** 和 **《异度神剑 2》Switch 2 版 3.0.1**。三个模组可以自由组合安装。
 
 | [安装包（GitHub Releases）](https://github.com/lxb007981/xc2-recomp-mods/releases) | 功能 |
 | --- | --- |
-| CollectibleRadar 收集标记 | 在小地图和区域大地图上标出未开宝箱、采集点和打捞点。 |
+| CollectibleRadar 收集标记 | 在小地图和区域大地图上标出未发现的快速移动地标、未开宝箱、采集点和打捞点。 |
 | AutoLoot 自动拾取 | 普通掉落物落稳后可远距离自动拾取。治疗瓶保留原有拾取范围。 |
-| 两个模组合集 | 一次安装两个模组，仍可在启动器中分别开关。 |
+| AutoSalvage 打捞自动成功 | 三次按键挑战均按满分结算，无需按键。 |
+| 模组合集 | 一次安装三个模组，仍可在启动器中分别开关。 |
 
 ## 安装和更新
 
-1. 退出游戏。选择一个安装包，解压到 `xc2-launcher.exe` 旁边的 `mods` 目录。使用源码时，直接复制 [CollectibleRadar](CollectibleRadar/) 或 [AutoLoot](AutoLoot/) 文件夹。升级时覆盖同名文件，避免保留两个启用的版本。
+1. 退出游戏。选择一个安装包，解压到 `xc2-launcher.exe` 旁边的 `mods` 目录。使用源码时，直接复制 [CollectibleRadar](CollectibleRadar/)、[AutoLoot](AutoLoot/) 或 [AutoSalvage](AutoSalvage/) 文件夹。升级时覆盖同名文件，避免保留两个启用的版本。
 2. 安装 CollectibleRadar 时，在游戏根目录打开 PowerShell，运行 `.\app\tools\python\python.exe -B mods\CollectibleRadar\build_icons.py`。脚本从本机游戏数据生成两份图标表，写入模组的 `romfs/menu/image`。原版文件保持不变。
 3. 按下方路径核对已选模组。在启动器中启用它们，运行 **Set up**，完成后再启动游戏。
 4. 停用时，在启动器中禁用对应模组或把它移出 `mods`，然后**重新运行 Set up**。补丁已编译进启动文件，需要重新构建才能撤销。
@@ -20,9 +21,12 @@
 ```text
 mods/CollectibleRadar/exefs/CollectibleRadar.pchtxt
 mods/AutoLoot/exefs/AutoLoot.pchtxt
+mods/AutoSalvage/exefs/AutoSalvage.pchtxt
 ```
 
 ## 怎么看收集标记
+
+开启地标图标后，**绿色旋涡**表示尚未发现的快速移动地标。亲自到达并发现地标后，小地图隐藏该标记，区域大地图显示蓝色旋涡，选中时变为粉色。剧情等传送限制仍然有效。
 
 小地图和区域大地图都用固定大小的金色宝箱。高差超过 4 个游戏单位时，箱盖上方的白色 **▲** 表示宝箱在上方，箱底下方的青色 **▼** 表示宝箱在下方。上下相差不超过 4 个单位或区域地图不显示玩家位置时，不显示三角。
 
@@ -44,10 +48,14 @@ mods/AutoLoot/exefs/AutoLoot.pchtxt
 
 AutoLoot 将普通掉落物的额外拾取范围设为 1000 个游戏单位，水平距离和高度差均生效。开箱、采集和打捞仍需手动触发。未加载区域的物品和特殊剧情奖励可能使用其他判定。模组保留原有掉落率、入包规则和资源刷新计时。
 
+## 打捞自动成功
+
+AutoSalvage 让三次打捞挑战都按满分结算。照常选择气瓶，等待按键提示结束即可。即时特效仍可能显示失误。气瓶消耗、奖励抽取和必杀技设置保持原样。
+
 ## 验证和打包
 
-两个补丁已一起通过本地构建。模拟测试覆盖高差边界、图标大小和位置、采集状态、宝箱显隐和拾取距离。高度提示的实景显示、快速旅行后的刷新及自动拾取表现仍待游戏内验证。反馈问题时请注明两个版本号、所在区域、筛选设置和复现步骤，无需上传游戏文件或存档。
+三个补丁已一起通过本地构建。模拟测试覆盖地标发现前后的显示、传送列表、光标关联、高差边界、图标大小和位置、采集状态、宝箱显隐和拾取距离。实际图标显示、快速旅行后的刷新及自动拾取表现仍待游戏内验证。反馈问题时请注明两个版本号、所在区域、筛选设置和复现步骤，无需上传游戏文件或存档。
 
-在仓库根目录使用 Python 3.9 或更高版本运行 `python package.py`，即可在 `dist/` 生成三个安装包、一个源码包和 SHA-256 校验清单。打包只用 Python 标准库。源码包不含生成的发布件，解压后可运行同一命令生成。重新汇编补丁和运行模拟测试的方法见[移植说明](PORTING.md)。
+在仓库根目录使用 Python 3.9 或更高版本运行 `python package.py`，即可在 `dist/` 生成四个安装包、一个源码包和 SHA-256 校验清单。打包只用 Python 标准库。源码包不含生成的发布件，解压后可运行同一命令生成。重新汇编补丁和运行模拟测试的方法见[移植说明](PORTING.md)。
 
 本项目为非官方玩家模组，不包含游戏或启动器。

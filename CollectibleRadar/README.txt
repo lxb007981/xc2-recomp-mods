@@ -1,13 +1,17 @@
-CollectibleRadar v1.2.1 | XC2 Recomp 0.5.0 (Windows) | Switch 2 Edition 3.0.1
+CollectibleRadar v1.3.1 | XC2 Recomp 0.5.0 (Windows) | Switch 2 Edition 3.0.1
 
-Upgrading from v1.2.0 only requires rebuilding the icons with this script
-and restarting the game. The ExeFS patch is unchanged.
-从 v1.2.0 升级时，使用新版脚本重新生成图标后重启游戏即可，无需重新编译。
+Run Set up after updating. You can reuse the v1.2.1 or v1.3.0 icons.
+升级后需重新运行 Set up，可沿用 v1.2.1 或 v1.3.0 的图标。
 
 Exit the game. Extract CollectibleRadar into mods next to xc2-launcher.exe.
 From the game folder run this command in PowerShell to build the icons locally.
   .\app\tools\python\python.exe -B mods\CollectibleRadar\build_icons.py
 Enable the mod and run Set up. Run Set up again after disabling it.
+
+Enable landmark icons. Green spirals mark undiscovered fast travel landmarks
+on both maps. Visit a landmark to unlock it. It then disappears from the
+minimap and appears blue on the area map. The selected destination turns
+pink. The game still controls which destinations are available.
 
 Gold chests stay the same size. A white triangle above means more than 4
 game units higher. A cyan triangle below means more than 4 units lower.
@@ -25,6 +29,11 @@ gather and salvage manually. The world overview is unchanged.
 在游戏目录打开 PowerShell，运行下列命令从本机游戏文件生成图标。
   .\app\tools\python\python.exe -B mods\CollectibleRadar\build_icons.py
 在启动器中启用模组并运行 Set up。停用后也要重新运行 Set up。
+
+开启地标图标后，两张地图上的绿色旋涡表示尚未发现的快速移动地标。
+区域大地图上，蓝色表示已发现，粉色表示当前选中。
+仍需亲自到达才能解锁。发现后，小地图隐藏该地标，区域大地图恢复原版图标。
+是否能传送仍由游戏判定。
 
 小地图和区域大地图的金色宝箱大小固定，有蓝色菱形表示有场景技能提示。
 箱盖上方白色 ▲ 表示宝箱在上方，高差超过 4 个游戏单位。

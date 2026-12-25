@@ -6,12 +6,13 @@ from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-VERSION = "1.3.1"
+VERSION = "1.5.0"
 BUILD_ID = "8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000"
 # The original AutoLoot release is unchanged. Review each patch before updating a digest.
 MODS = {
+    "AutoSalvage": ("1.0.0", "16b10949f68cbb5ac1a25e175d075ce36a3205756d8f85e9ae52a9764ee15a8d"),
     "AutoLoot": ("1.0.0", "69095ad4dbad07fc9ce586adc4427cdc11f40887d1fc9e8f673b9a855da35013"),
-    "CollectibleRadar": ("1.2.1", "60ee20b809ada28de09e8b8ee7641e39bd8b2e8d49be6bc7f08a2354ea6c44c6"),
+    "CollectibleRadar": ("1.3.1", "c927ad7e58b4a553c1f1efe46b57cd56cd79253a92da08a0fecf2bd6a412c149"),
 }
 PLAYER = {mod: (f"{mod}/exefs/{mod}.pchtxt", f"{mod}/README.txt") for mod in MODS}
 PLAYER["CollectibleRadar"] += ("CollectibleRadar/build_icons.py",)

@@ -1,0 +1,10 @@
+// XC2 3.0.1 - AutoSalvage
+@nsobid-8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000
+@flag offset_shift 0x100
+
+@enabled
+// Salvage only, after consuming a completed challenge (event 2).
+// main+381BDC: F50340B9 (ldr w21, [sp]) -> mov w21, #100
+// Keep the original perfect counter, score table and dive outcome logic.
+00381BDC 950C8052
+@stop

@@ -1,5 +1,8 @@
 #include <initializer_list>
 unsigned kind, state, skill, filter, layer, mode;
+unsigned category = 2, discovered = 1, destination = 42, menuGroup = 7;
+unsigned cursorChecks, listAdds;
+bool mixedLandmarks;
 unsigned exhausted[2], reads, writes;
 unsigned areaGroup, areaIcons, areaBinds, playerIcons, active = 1;
 float pointXYZ[] = {20, 5, 30}, playerXYZ[] = {20, 5, 30};
@@ -22,6 +25,10 @@ void guest_trap(const char *why, uint64_t pc) {
     }                                                                          \
   } while (0)
 void checkStyle(unsigned tint, unsigned shape) {
+  if (tint == 8) {
+    CHECK(shape == 1 && frame == 1);
+    tint = 1;
+  }
   const float styles[][3] = {
       {1, 1, 1}, {.78f, 1, 0}, {.34375f, .34375f, .34375f},
       {1, .625f, .125f}, {1, .125f, .125f}, {1, .125f, 1}};
@@ -43,6 +50,26 @@ void call_indirect(Ctx *c, uint64_t t) {
 void mock(Ctx *c, unsigned f) {
   auto x = c->x;
   switch (f) {
+  case 0x776e90:
+    cursorChecks++;
+    x[0] = 0;
+    return;
+  case 0x776f00:
+    listAdds++;
+    return;
+  case 0x74d990:
+    x[0] = 1;
+    return;
+  case 0x74d980:
+    x[0] = 361;
+    return;
+  case 0x66c3d0:
+    CHECK(rd32(x[1] + 8) == 16);
+    wr32(x[0], 1);
+    return;
+  case 0x66c4e0:
+    memcpy((void *)x[1], pointXYZ, sizeof pointXYZ);
+    return;
   case 0x78a690:
     CHECK(rd64(x[0] + 8) == (uint64_t)pane);
     x[0] = frames;
@@ -68,12 +95,16 @@ void mock(Ctx *c, unsigned f) {
       areaIcons++;
       areaGroup = x[2];
       frame = rd32((uint64_t)icons + 0x7d0 + 4 * areaGroup);
+      if (mixedLandmarks) {
+        CHECK(areaGroup == 0);
+        wr64(x[1] + 0x400, areaIcons);
+      }
     }
     CHECK(rd16(x[3]) == 120 && rd16(x[3] + 2) == 240);
-    x[0] = 492;
+    x[0] = mixedLandmarks ? 491 + areaIcons : 492;
     return;
   case 0x7891c0:
-    CHECK(x[1] == 492);
+    CHECK(x[1] == (mixedLandmarks ? 491 + areaIcons : 492));
     areaBinds++;
     wr64(x[0] + 8, (uint64_t)pane);
     return;
@@ -98,7 +129,9 @@ void mock(Ctx *c, unsigned f) {
       CHECK(kind == 28 && x[0] == 1);
       x[0] = exhausted[x[1] - 0x715c - 42];
       reads++;
-    } else if (x[1] == 0x9a32 + 48)
+    } else if (x[1] == 0xc7d9 + 42)
+      x[0] = discovered;
+    else if (x[1] == 0x9a32 + 48)
       x[0] = filter;
     else
       x[0] = 1;
@@ -119,6 +152,16 @@ void mock(Ctx *c, unsigned f) {
     x[0] = layer != 0;
     return;
   case 0x74ce20:
+    if (kind == 21 || kind == 44) {
+      switch (x[1]) {
+      case 0x7100c1b6e3ULL: x[0] = category; return;
+      case 0x7100c1a59dULL: x[0] = mixedLandmarks ? x[2] : destination; return;
+      case 0x7100c1a687ULL: x[0] = 17; return;
+      case 0x7100c08047ULL: x[0] = menuGroup; return;
+      case 0x7100c1ea53ULL: break;
+      default: x[0] = 0; return;
+      }
+    }
     x[0] = layer == 1 ? 0 : layer;
     return;
   case 0x74e1a0:
@@ -256,7 +299,14 @@ int main() {
     memcpy((void *)(x[29] - 0x50), playerXYZ, sizeof playerXYZ);
     const float originXYZ[] = {-12, 73, -7};
     memcpy((void *)(x[29] - 0x80), originXYZ, sizeof originXYZ);
-    marker(c);
+    wr64(x[31] + 0x20, (uint64_t)manager);
+    wr64((uint64_t)manager + 0x508, 1);
+    wr32(x[31] + 0x44, row);
+    x[25] = 0x7100c2cb4dULL;
+    bool drawn = marker(c);
+    CHECK(drawn == (expected != 99));
+    if (!drawn)
+      return;
     CHECK(c->v[9].f[0] == 32 && c->v[8].f[0] == pointXYZ[1] - 73 &&
           c->v[10].f[0] == 37);
     CHECK(x[13] == expected && x[11] == 0xaaaaaaaaaaaaaaabULL);
@@ -290,7 +340,7 @@ int main() {
   render(9, 13, 42, 3);
   render(31, 9, 42, 0);
   for (int g = 0; g < 15; g++)
-    if (g != 7)
+    if (g != 7 && g != 5)
       render(21, g, 42, 0);
   render(28, 7, 42, 2);
   x[0] = (uint64_t)object;
@@ -314,7 +364,7 @@ int main() {
   puts("Native depletion, adjacent nodes, countdown, refresh, flag reload, RGB "
        "and group routing passed");
   alignas(16) unsigned char view[0x3000] = {}, groups[0x3000] = {},
-                            list[256] = {}, node[80] = {}, bucket[40] = {},
+                            list[256] = {}, node[160] = {}, bucket[40] = {},
                             skills[96] = {};
   wr64((uint64_t)areaRoot + 0xf20, (uint64_t)manager);
   wr32((uint64_t)manager + 0xf4b0, 123);
@@ -352,11 +402,13 @@ int main() {
     CHECK(x[31] == (uint64_t)stack + 2048 && writes == prevWrites);
     CHECK(reads == prevReads + (expected == 2 && kind == 28));
     CHECK(playerIcons == showPlayer);
-    CHECK(areaBinds == areaIcons && areaIcons == (expected >= 0));
+    CHECK(areaBinds == areaIcons && areaIcons == (mixedLandmarks ? 2 : expected >= 0));
     if (expected < 0)
       return;
     CHECK(areaGroup == expected);
-    if (kind == 9)
+    if (kind == 21 && !discovered && !mixedLandmarks)
+      checkStyle(8, shapes[expected]);
+    else if (kind == 9)
       checkStyle(chestTint, shapes[expected]);
     else if (kind == 3 || kind == 4)
       checkStyle(mode, shapes[expected]);
@@ -428,4 +480,82 @@ int main() {
   area(8, true, 4);
   area(8, false, 3);
   puts("Chest frames, fixed scale, height boundaries, player visibility and fallback passed");
+  wr32((uint64_t)list + 0x58, 7);
+  wr64((uint64_t)list + 0x38, (uint64_t)skills);
+  wr32((uint64_t)skills, 7);
+  skill = 0;
+  kind = 21;
+  for (frames = 12; frames <= 18; frames += 6)
+    for (category = 0; category < 2; category++)
+      for (discovered = 0; discovered < 2; discovered++) {
+        layer = 2;
+        CHECK(run(f_71003df160) == (discovered ? -1 : 5));
+        if (!discovered)
+          render(21, 5, 42, 8);
+        cursorChecks = listAdds = 0;
+        list[0x71] = 1;
+        area(0);
+        CHECK(cursorChecks == discovered && !listAdds);
+        layer = 3;
+        CHECK(run(f_71003df160) == -1);
+        area(-1);
+        layer = 2;
+        menuGroup = 8;
+        area(-1);
+        menuGroup = 7;
+        active = 0;
+        area(-1);
+        active = 1;
+        list[0x71] = 0;
+        area(0);
+        CHECK(listAdds == discovered);
+        CHECK(rd64((uint64_t)list + 0x40) == (uint64_t)skills + 24 * discovered);
+        if (discovered)
+          CHECK(rd32((uint64_t)skills) == destination);
+        wr32((uint64_t)skills, 7);
+      }
+  frames = 18;
+  list[0x71] = 1;
+  discovered = 0;
+  CHECK(run(f_71003df160) == -1);
+  area(-1);
+  discovered = 1;
+  CHECK(run(f_71003df160) == 6);
+  area(1);
+  discovered = 0;
+  category = 0;
+  for (unsigned id : {1, 361}) {
+    destination = id;
+    render(21, 5, 42, 8);
+    area(0);
+  }
+  for (unsigned id : {0, 362, 1045}) {
+    destination = id;
+    render(21, 5, 42, 99);
+    area(-1);
+  }
+  destination = 42;
+  kind = 44;
+  area(-1);
+  discovered = 1;
+  area(0);
+  render(44, 5, 42, 0);
+  // Row 42 is a preview. Row 43 must remain the first selectable destination
+  // and point at the second pane, even though they share the same icon group.
+  alignas(16) unsigned char second[sizeof object];
+  memcpy(second, object, sizeof object);
+  wr32((uint64_t)second + 56, 43);
+  wr64((uint64_t)node + 80, (uint64_t)second);
+  wr64((uint64_t)bucket + 8, (uint64_t)node + 160);
+  wr64((uint64_t)groups + 0x400, 0);
+  mixedLandmarks = true;
+  kind = 21;
+  discovered = 0;
+  list[0x71] = 0;
+  listAdds = cursorChecks = 0;
+  area(0);
+  CHECK(listAdds == 1 && !cursorChecks);
+  CHECK(rd64((uint64_t)list + 0x40) == (uint64_t)skills + 24);
+  CHECK(rd32((uint64_t)skills) == 43 && rd32((uint64_t)skills + 16) == 1);
+  puts("Green previews, discovery, destination list, cursor, layers, HUD, invalid IDs and native icons passed");
 }

@@ -1,4 +1,22 @@
-# XC2 Recomp Mods v1.3.1
+# XC2 Recomp Mods v1.5.0
+
+**AutoSalvage v1.0.0** gives full credit for each salvage prompt even without input. Enable it and run **Set up**. It works independently of battle settings.
+
+**AutoSalvage v1.0.0** 让每次打捞按键挑战自动满分。启用后运行 **Set up**，无需修改必杀技设置。
+
+## XC2 Recomp Mods v1.4.1
+
+**CollectibleRadar v1.3.1** uses green for undiscovered landmarks on both maps. Pink stays reserved for the selected destination. Run **Set up** after updating. The icon sheets are unchanged.
+
+**CollectibleRadar v1.3.1** 把两张地图上的未发现地标改为绿色，粉色仅用于当前选中的地标。更新后需运行 **Set up**，无需重新生成图标。
+
+## XC2 Recomp Mods v1.4.0
+
+**CollectibleRadar v1.3.0** marks undiscovered fast travel landmarks with pink spirals on both maps. After discovery the minimap hides them and the area map uses the original icons. Travel rules are unchanged. Run **Set up** after updating. You can keep the v1.2.1 icon sheets.
+
+**CollectibleRadar v1.3.0** 在两张地图上用粉色旋涡标出未发现的快速移动地标。发现后小地图隐藏该标记，区域大地图恢复原版图标。传送规则保持不变。更新后需运行 **Set up**，可沿用 v1.2.1 图标表。
+
+## XC2 Recomp Mods v1.3.1
 
 **CollectibleRadar v1.2.1** fixes vertical strips mixing chests and other map icons. The icon sheets now retain their original height. To upgrade from v1.2.0, close the game, replace the script, run the command below from the game folder, then restart. The ExeFS patch is unchanged.
 

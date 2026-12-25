@@ -25,6 +25,11 @@
     lsl w22, w0, #1
     b @3deae4
 
+// 003DEA88 12 Only undiscovered type 21 landmarks reach HUD group 5. Keep the native MAPJUMPID and FormationId checks.
+    mov w22, #8
+    b @3deb10
+    nop
+
 // 003DEAD4 36 Only untinted group 7 is a gathering point. Reuse the common x10/x11 setup after the icon lookup.
     cmp w28, #7
     ccmp w22, #0, #0, eq
@@ -44,6 +49,19 @@
 
 // 003DF1E0 4 Type 3 or 9. Check opened state before resolving any skills.
     b.eq @3df368
+
+// 003DF1EC 24 Read category first. For travel landmarks hide discovered rows and keep the shared floor check.
+    b @3df204
+    mov x0, x22
+    bl @689340
+    cbnz w0, @3df4d8
+    mov w8, #5
+    b @3df444
+
+// 003DF21C 12 Categories 0 and 1 support travel. Ordinary locations keep group 6 and its discovery check.
+    b.eq @3df1f0
+    mov w8, #6
+    b @3df394
 
 // 003DF288 4 No field skill. Continue with normal type checks.
     cbz w0, @3df2dc
@@ -102,6 +120,12 @@
     ldr w1, [x22]
     b @4e104c
 
+// 0053A8B0 16 Preview markers bypass destination insertion even when the travel list is being built.
+    ldr w9, [sp, #0x98]
+    tbnz w9, #1, @53b254
+    tbnz w8, #0, @53b254
+    b @53ad50
+
 // 0053A924 4 Area map: check type 9 before skill lookup. Types 3 and 4 still use the original lookup.
     b.eq @53b458
 
@@ -113,6 +137,20 @@
 
 // 0053A9F8 4 No field skill: send ordinary chests through the gathering layer and floor checks.
     b.ne @53b474
+
+// 0053AA14 36 Check discovery after the native group and floor filters. Only type 21 in group 0 may preview.
+    tst x0, #0xfe
+    cset w19, ne
+    b @53aa44
+    ldr w8, [sp, #0x54]
+    cmp w8, #21
+    b.ne @53a8c0
+    ldr w8, [sp, #0x94]
+    cbnz w8, @53a8c0
+    b @53acf0
+
+// 0053AB00 4 Undiscovered rows must pass the preview checks.
+    b.ne @53aa20
 
 // 0053ABD8 68 Area map: compare only when the native player marker is eligible (sp+0xc). Other maps keep gold.
     mov w0, wzr
@@ -136,9 +174,42 @@
 // 0053AC48 4 Keep the Y coordinate for each ordinary or field skill point.
     cbz w8, @53ac78
 
+// 0053AC4C 44 Reuse the saved type. Flag 2 draws a non-selectable landmark. Restrict previews to SYS_MapJumpList rows 1-361.
+    ldr w9, [sp, #0x54]
+    cmp w9, #21
+    b.ne @53ace4
+    b @53acfc
+    b.eq @53ac28
+    ldr w8, [sp, #0x98]
+    tbz w8, #1, @53ad18
+    cmp w22, #361
+    b.hi @53ac28
+    b @53ad18
+    nop
+
 // 0053AC78 8 Unused local below the player flag. Leave X and Z projection untouched.
     ldr s0, [x0, #4]
     str s0, [sp, #8]
+
+// 0053ACE4 24 Keep type 44 on its native path. Only previews enter at 53ACF0.
+    cmp w9, #44
+    b.ne @53ac28
+    b @53acfc
+    mov w8, #2
+    str w8, [sp, #0x98]
+    b @53aba8
+
+// 0053AD14 4 Test the MAPJUMPID zero flag before reading any coordinates.
+    b @53ac5c
+
+// 0053AD4C 4 Keep native list handling for discovered landmarks.
+    b @53a8b0
+
+// 0053B40C 16 Reuse the saved type and apply style 8 only to previews. Flag 2 also skips the native cursor association.
+    ldr w8, [sp, #0x98]
+    mov w0, #8
+    tbnz w8, #1, @53ac10
+    ldr w0, [sp, #0x54]
 
 // 0053B450 72 Share RGB initialization. Test chest state before skills, recover original type from sp+54 on fallback. Only type 28 reads depletion.
     mov w0, w19
@@ -192,10 +263,12 @@
 // 0053BF60 4 Area map entry. HUD enters at +4 with w2 already set to the marker group.
     ldr w2, [sp, #0x94]
 
-// 0053BF64 64 w0 tint, x1 pane, w2 group. For chests select frames 12-14 (normal) or 15-17 (field skill).
+// 0053BF64 72 Style 8 tints the blue spiral green with palette 1. Reserve pink frame 2 for native selection.
     stp x1, x30, [sp, #-48]!
+    cmp w0, #8
+    csinc w0, w0, wzr, ne
     cmp w0, #3
-    b.lo @53bfa4
+    b.lo @53bfac
     stp w0, w2, [sp, #16]
     mov x0, x1
     bl @78a690
@@ -210,21 +283,19 @@
     bl @78a5d0
     mov w0, wzr
 
-// 0053BFA4 56 Preserve native constants and dim depleted nodes. Custom sprites supply their own colors.
+// 0053BFAC 48 Preserve native constants and dim depleted nodes. Custom sprites supply their own colors.
     fmov s0, #1.0
+    cmp w0, #2
+    b.ne @53bfbc
+    fmov s0, #0.34375
     fmov s1, s0
     fmov s2, s0
-    cbz w0, @53bfdc
-    cmp w0, #2
-    b.eq @53bfd0
+    cmp w0, #1
+    b.ne @53bfdc
     mov w8, #0xae14
     movk w8, #0x3f47, lsl #16
     fmov s0, w8
     fmov s2, wzr
-    b @53bfdc
-    fmov s0, #0.34375
-    fmov s1, s0
-    fmov s2, s0
 
 // 0053BFDC 28 Reset the color on each pooled pane. Scale stays under native control.
     ldr x0, [sp]

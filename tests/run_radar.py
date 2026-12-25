@@ -37,15 +37,17 @@ def harness(lift, baseline):
         out.append(function(baseline, offset).replace("f_7100", "old_7100", 1))
     for offset in [0x66a510, 0x3c8180, 0x68afd0, 0x68b0d0, 0x68bf50, 0x68bf70,
                    0x53b4ac, 0x53b4b8, 0x53a7a0, 0x2c63e0,
-                   0x53bf64, 0x789b20]:
+                   0x53bf64, 0x789b20, 0x689340]:
         out.append(function(lift, offset))
 
     # Isolate the HUD, object list and hidden-filter blocks from their outer loops.
     hud = function(lift, 0x3ddd40)
-    out.extend(["void marker(Ctx*c) {", "goto L_71003deacc;",
-                block(hud, "3de314", "3de320"), block(hud, "3deacc", "3deaf8"),
-                hud[hud.index("L_71003dec5c:"):hud.index("if (cond(c, 3)) goto L_71003de9d0;")],
-                "}"])
+    # Include group 5's destination lookup and native rejection branches.
+    start = hud.index("if (cond(c, 1)) goto L_71003deacc;")
+    start = hud.rindex("(void)(adds32(", 0, start)
+    out.extend(["bool marker(Ctx*c) {", hud[start:hud.index("if (cond(c, 3)) goto L_71003de9d0;")],
+                "return true;", block(hud, "3de314", "3de320"),
+                "L_71003de9f8: L_71003dee74: L_71003dee7c: return false; }"])
     # Exercise the native marker write and pooled pane read, including the tint field.
     draw = function(lift, 0x4e0900)
     out.extend(["void storeMarker(Ctx*c) {", block(hud, "3de9d0", "3de9f8"), "}",
@@ -66,8 +68,8 @@ def harness(lift, baseline):
     return "\n".join(out) + "\n"
 
 
-def run(game, baseline):
-    lift = game / "build/lift/main"
+def run(game, baseline, lift=None):
+    lift = lift or game / "build/lift/main"
     if lift == baseline:
         raise ValueError("Provide a baseline lift without CollectibleRadar")
     code = harness(lift, baseline)
@@ -92,5 +94,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path, help="Installation with CollectibleRadar built")
     parser.add_argument("baseline", type=Path, help="Saved build/lift/main without radar")
+    parser.add_argument("--lift", type=Path, help="Use a separate patched main lift for testing")
     args = parser.parse_args()
-    run(args.game.resolve(), args.baseline.resolve())
+    run(args.game.resolve(), args.baseline.resolve(), args.lift.resolve() if args.lift else None)

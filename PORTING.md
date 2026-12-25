@@ -6,7 +6,14 @@
 | Module | `main` (AArch64) |
 | Build ID | `8BEF68ED1EEBC24BF7278040E63B83F6E417E2E2000000000000000000000000` |
 | AutoLoot | One record at `main+0x2DFA0C` through `main+0x2DFA13` inclusive |
-| CollectibleRadar | 35 records listed in [radar.asm](tools/radar.asm) |
+| AutoSalvage | One instruction at `main+0x381BDC` |
+| CollectibleRadar | 46 records listed in [radar.asm](tools/radar.asm) |
+
+## AutoSalvage
+
+The dive handler consumes an event and checks for completion (type 2) before reading the score. Replace `ldr w21, [sp]` (`F50340B9`) with `mov w21, #100` (`950C8052`) at that read. The original perfect counter and three-perfect dive branch remain intact. When porting, locate the salvage consumer and verify the event gate, register and thresholds again. Leave shared button input code untouched.
+
+The local simulation fed the rebuilt handler all 125 triples of 0, 49, 50, 99 and 100 with external game calls mocked. Empty queues and incomplete events left the counter unchanged. All triples reached the great success branch. Prompt effects still need in-game verification.
 
 ## CollectibleRadar
 
@@ -21,7 +28,15 @@ The [assembly source](tools/radar.asm) is grouped by mapped module offset. Each 
 | `53A924`, `53A9DC`, `53A9E8`, `53A9F8`, `53ABD8`, `53AC48`, `53AC78`, `53B450`, `53B498` | Area map routing, point height and skill fallback. / 区域大地图分组、高度和场景技能回退。 |
 | `53BDEC`, `53B4AC`, `53B4B8` | Mark type 9 and compare world coordinates. / 标记宝箱并比较世界坐标。 |
 | `4E1034`, `4E1048`, `4E1074`, `4E10C8` | Set the original frame on the checked HUD pane before choosing a chest sprite. / 小地图先设置原图标，再选择宝箱图案。 |
-| `53BF60`, `53BF64`, `53BFA4`, `53BFDC`, `53BFF8` | Shared sprite selection, tint and fallback. / 两张地图共用的图标选择、颜色和回退。 |
+| `3DEA88`, `3DF1EC`, `3DF21C` | HUD landmark discovery and floor checks. / 小地图地标发现状态和楼层判定。 |
+| `53A8B0`, `53AA14`, `53AB00`, `53AC4C`, `53ACE4`, `53AD14`, `53AD4C`, `53B40C` | Draw previews outside the destination list. / 绘制未发现地标，跳过传送列表。 |
+| `53BF60`, `53BF64`, `53BFAC`, `53BFDC`, `53BFF8` | Shared sprite selection, tint and fallback. / 两张地图共用的图标选择、颜色和回退。 |
+
+For type 21, categories 0 and 1 use HUD group 5 and area group 0. The HUD reads discovery through `+0x689340`. The area map reads the same flag at `+0x53AAF8` (bank 1, row ID + 0xC7D9). Keep the ordinary location and type 44 paths separate. Recheck the range of SYS_MapJumpList (1–361) and the FormationId mapping against FLD_LandmarkPop when porting.
+
+Area map local `[sp+0x98]` uses 0 for ordinary icons, 1 for native travel markers and 2 for previews. The nonzero value selects the destination coordinates. Bit 1 skips list insertion and bit 0 stays clear to skip cursor association at `+0x53B354`. Both maps pass style 8, which applies tint 1 to the blue spiral in frame 1. This produces a green preview and leaves pink frame 2 for the selected destination. Verify that finding a landmark removes the HUD preview, restores the area icon and leaves other destinations selectable.
+
+地标对象类型为 21，类别 0 和 1 对应快速移动地标。区域大地图用栈上的临时值 2 标记未发现地标，只绘制图标，跳过目的地登记和光标关联。两张地图都用样式 8，对原版 1 号蓝色旋涡应用色调 1，使其呈绿色。2 号粉色旋涡留给当前选中的地标。移植时请核对传送表范围、落点、发现标志和楼层筛选。
 
 Check chest state via `+0x66A510` before resolving skills. State 1 hides the chest, while states 0 and 2 remain eligible. Type 28 reads the native depletion flag via `+0x68AFD0`. Tints 0 and 1 preserve the native RGB constants. Tint 2 is gray (11/32 per channel). Both maps retain native scale.
 
